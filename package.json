@@ -1,0 +1,14 @@
+{
+  "name": "solartwin-backend",
+  "version": "1.0.0",
+  "description": "SolarTwin Tunisia - backend API (forecast, anomaly detection, optimisation)",
+  "main": "backend/src/server.js",
+  "type": "commonjs",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node backend/src/server.js",
+    "dev": "node --watch backend/src/server.js",
+    "test": "node --test backend/test/"
+  },
+  "license": "MIT"
+}

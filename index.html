@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SolarTwin Tunisia</title>
+<style>
+:root{--bg:#0f1720;--card:#18232f;--tx:#e8eef4;--mu:#8fa3b5;--ac:#f5b301;--bl:#4aa3ff;--gr:#3ddc97;--rd:#ff5d5d}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:18px 24px;border-bottom:1px solid #263545}h1{margin:0;font-size:22px}h1 span{color:var(--ac)}
+header p{margin:2px 0 0;color:var(--mu);font-size:13px}
+nav{display:flex;gap:6px;padding:12px 24px;flex-wrap:wrap}
+nav button{background:var(--card);color:var(--tx);border:1px solid #263545;padding:9px 16px;border-radius:8px;cursor:pointer;font-size:14px}
+nav button.on{background:var(--ac);color:#111;border-color:var(--ac);font-weight:600}
+main{padding:0 24px 30px;max-width:1000px}section{display:none}section.on{display:block}
+.card{background:var(--card);border-radius:12px;padding:16px;margin:12px 0}
+canvas{width:100%;height:230px;display:block}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.btn{background:#22313f;color:var(--tx);border:1px solid #33475a;padding:7px 12px;border-radius:7px;cursor:pointer}
+.btn:hover{border-color:var(--ac)}.btn.sel{background:var(--bl);color:#fff;border-color:var(--bl)}
+.kpi{display:flex;gap:10px;flex-wrap:wrap}.kpi div{background:#101a24;border-radius:9px;padding:9px 14px;min-width:110px}
+.kpi b{display:block;font-size:20px}.kpi small{color:var(--mu)}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #263545;padding:7px;text-align:left;font-size:14px}
+.note{color:var(--mu);font-size:13px}.good{color:var(--gr)}.bad{color:var(--rd)}input[type=range]{width:220px}
+.tag{display:inline-block;background:#2b1f1f;color:#ffb3b3;border-radius:6px;padding:2px 8px;font-size:12px}
+</style></head><body>
+<header><h1>Solar<span>Twin</span> Tunisia</h1>
+<p>Jumeau numérique d'un micro-réseau solaire : prévision · anomalies · optimisation · limites. <b>Données simulées</b>, non issues de la STEG.</p></header>
+<nav id="nav"></nav>
+<main>
+<section id="s0"><div class="card"><h3 style="margin-top:0">Prévision (Ons)</h3>
+<div class="row" id="mbtn"></div>
+<div class="row">Qualité des données dégradée : <input type="range" id="noise" min="0" max="3" step="0.1" value="1"> <span id="nv">×1.0</span></div>
+<canvas id="c0"></canvas><div class="kpi" id="k0"></div>
+<p class="note">Production solaire (kW) : réel (jaune) vs prévision (bleu). Les 3 modèles sont des prédicteurs émulés (bruit croissant : persistance &gt; XGBoost &gt; LSTM) ; les métriques sont calculées sur ces séries. Remplacez-les par vos vraies prévisions pour le rapport.</p></div></section>
+
+<section id="s1"><div class="card"><h3 style="margin-top:0">Fault Lab (Soulaymen)</h3>
+<div class="row"><button class="btn" data-f="stuck">Capteur bloqué</button><button class="btn" data-f="soil">Encrassement panneau</button><button class="btn" data-f="drop">Chute onduleur</button><button class="btn" data-f="spike">Pic bizarre</button><button class="btn" data-f="clear">Réinitialiser</button></div>
+<div class="row">Seuil de détection (z) : <input type="range" id="thr" min="1" max="8" step="0.1" value="3"> <b id="tv">3.0</b></div>
+<canvas id="c1"></canvas><div class="kpi" id="k1"></div>
+<div id="maint" class="note" style="margin-top:10px"></div>
+<p class="note">Détecteur : écart prévision/réel normalisé (MAD), point signalé si z &gt; seuil (rouge). C'est le principe du résiduel du projet ; Isolation Forest s'ajoute en parallèle sur ces mêmes résidus (voir README). Précision/rappel/F1 sont comparés à la vérité terrain des défauts injectés.</p></div></section>
+
+<section id="s2"><div class="card"><h3 style="margin-top:0">Optimiseur (Nour)</h3>
+<canvas id="c2"></canvas><div class="kpi" id="k2"></div>
+<div class="row">Heure : <input type="range" id="hr" min="0" max="95" value="48" style="width:320px"> <b id="hv"></b></div>
+<div id="flow" class="note"></div>
+<p class="note">Stratégie simple : sans batterie, import du déficit, export du surplus. Optimisée : batterie 10 kWh / 3 kW, charge du surplus solaire, charge réseau la nuit (tarif bas), décharge en pointe (18h–22h). Tarifs fictifs illustratifs en TND/kWh (nuit 0.15, jour 0.25, pointe 0.35, rachat 0.08). Décision par règles : latence quasi nulle, adaptée au temps réel.</p></div></section>
+
+<section id="s3"><div class="card"><h3 style="margin-top:0">Apports et limites (Amal)</h3>
+<div class="row" id="lbtn"></div><div id="ltxt"></div></div>
+<div class="card"><table><tr><th>Critère</th><th>ML classique (XGBoost)</th><th>Deep Learning (LSTM)</th></tr>
+<tr><td>Données nécessaires</td><td>Peu à moyen</td><td>Beaucoup</td></tr>
+<tr><td>Interprétabilité</td><td>Importance des variables</td><td>Boîte noire</td></tr>
+<tr><td>Coût de calcul</td><td>Faible</td><td>Élevé (GPU conseillé)</td></tr>
+<tr><td>Séquences temporelles</td><td>Via variables retardées</td><td>Natif</td></tr>
+<tr><td>Déploiement embarqué</td><td>Facile</td><td>Plus lourd</td></tr></table>
+<p class="note">Contexte tunisien : fort ensoleillement, réseau géré par la STEG, intérêt pour l'autoconsommation. Vérifiez chiffres et tarifs officiels avant de les citer dans le rapport.</p></div></section>
+</main>
+<script>
+const N=96,H=i=>i/4;let seed=7;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647,gs=()=>(rnd()+rnd()+rnd()+rnd()-2)*1.73;
+const $=id=>document.getElementById(id);
+// ---- données
+const sun=[],load=[],pers=[];let cl=.85;
+for(let i=0;i<N;i++){cl=Math.min(1,Math.max(.35,cl+gs()*.05));const h=H(i);
+sun.push(h>6&&h<19?5*Math.sin(Math.PI*(h-6)/13)*cl:0);
+load.push(Math.max(.2,.6+.5*Math.exp(-((h-8)**2)/2)+.9*Math.exp(-((h-20)**2)/3)+gs()*.06))}
+const noiseUnit=[...Array(N)].map(gs),noiseP=[...Array(N)].map(gs);
+const SIG={Persistance:.55,XGBoost:.28,LSTM:.18};let model='XGBoost',nq=1;
+const fc=()=>sun.map((v,i)=>Math.max(0,(model=='Persistance'?v*.8:v)+(model=='Persistance'?noiseP[i]:noiseUnit[i])*SIG[model]*nq*(v>0?1:0)));
+// ---- charts
+function draw(cv,S,o={}){const r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*r;cv.height=h*r;
+const g=cv.getContext('2d');g.scale(r,r);const m=28,mx=o.max||Math.max(...S.flatMap(s=>s.d))*1.1||1;
+g.strokeStyle='#263545';g.fillStyle='#8fa3b5';g.font='11px sans-serif';
+for(let k=0;k<=4;k++){const y=h-m-(h-m-8)*k/4;g.beginPath();g.moveTo(m,y);g.lineTo(w-6,y);g.stroke();g.fillText((mx*k/4).toFixed(1),0,y+3)}
+for(let hh=0;hh<=24;hh+=4)g.fillText(hh+'h',m+(w-m-6)*hh/24-8,h-8);
+const X=i=>m+(w-m-6)*i/(N-1),Y=v=>h-m-(h-m-8)*v/mx;
+S.forEach(s=>{g.strokeStyle=s.c;g.lineWidth=s.w||2;g.beginPath();s.d.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke()});
+(o.pts||[]).forEach(p=>{g.fillStyle=p.c;g.beginPath();g.arc(X(p.i),Y(p.v),p.r||4,0,7);g.fill()});
+if(o.cur!=null){g.strokeStyle='#fff';g.setLineDash([4,4]);g.beginPath();g.moveTo(X(o.cur),4);g.lineTo(X(o.cur),h-m);g.stroke();g.setLineDash([])}}
+const kp=(id,a)=>$(id).innerHTML=a.map(([l,v,c])=>`<div><small>${l}</small><b class="${c||''}">${v}</b></div>`).join('');
+// ---- 0 prévision
+const met=p=>{let a=0,s=0,so=0,sm=0;sun.forEach((v,i)=>{const e=p[i]-v;a+=Math.abs(e);s+=e*e;sm+=v});const mean=sm/N;sun.forEach(v=>so+=(v-mean)**2);return{mae:a/N,rmse:Math.sqrt(s/N),r2:1-s/so}};
+function r0(){const p=fc();draw($('c0'),[{d:sun,c:'#f5b301'},{d:p,c:'#4aa3ff'}]);const m=met(p);
+kp('k0',[['Modèle',model],['MAE (kW)',m.mae.toFixed(3)],['RMSE (kW)',m.rmse.toFixed(3)],['R²',m.r2.toFixed(3)]])}
+$('mbtn').innerHTML=Object.keys(SIG).map(k=>`<button class="btn ${k==model?'sel':''}" data-m="${k}">${k}</button>`).join('');
+$('mbtn').onclick=e=>{if(!e.target.dataset.m)return;model=e.target.dataset.m;[...$('mbtn').children].forEach(b=>b.classList.toggle('sel',b==e.target));upd()};
+$('noise').oninput=e=>{nq=+e.target.value;$('nv').textContent='×'+nq.toFixed(1);upd()};
+// ---- 1 anomalies
+let faults=[];const FT={stuck:'Capteur bloqué',soil:'Encrassement',drop:'Chute onduleur',spike:'Pic'};
+const MT={stuck:'Valeur figée : vérifier câblage/capteur, ajouter un test de variance nulle.',soil:'Rendement en baisse progressive : planifier un nettoyage, suivre le ratio réel/prévu.',drop:'Production quasi nulle : contrôler l\'onduleur et les protections, alerte immédiate.',spike:'Valeur aberrante isolée : filtrer, vérifier la mesure avant toute action.'};
+function actual(){const a=sun.slice(),mask=Array(N).fill(false);
+faults.forEach(f=>{const s=f.s,L=f.l;for(let i=s;i<s+L&&i<N;i++){mask[i]=true;
+if(f.t=='stuck')a[i]=sun[s];else if(f.t=='soil')a[i]=sun[i]*(1-.45*(i-s+1)/L);else if(f.t=='drop')a[i]=sun[i]*.05;else a[i]=sun[i]+2.8}});return{a,mask}}
+function r1(){const{a,mask}=actual(),p=fc(),r=a.map((v,i)=>v-p[i]),med=x=>{const s=[...x].sort((u,v)=>u-v);return s[N>>1]};
+const m0=med(r),mad=med(r.map(v=>Math.abs(v-m0)))*1.4826+1e-6,thr=+$('thr').value,fl=r.map(v=>Math.abs(v-m0)/mad>thr);
+let tp=0,fp=0,fn=0;fl.forEach((f,i)=>{if(f&&mask[i])tp++;else if(f)fp++;else if(mask[i]&&Math.abs(sun[i])>0)fn++});
+const pr=tp+fp?tp/(tp+fp):0,rc=tp+fn?tp/(tp+fn):0,f1=pr+rc?2*pr*rc/(pr+rc):0,day=sun.filter(v=>v>0).length,health=Math.max(0,100-100*fl.filter((f,i)=>f&&sun[i]>0).length/day);
+draw($('c1'),[{d:a,c:'#f5b301'},{d:p,c:'#4aa3ff',w:1}],{pts:fl.map((f,i)=>f?{i,v:a[i],c:'#ff5d5d'}:null).filter(Boolean)});
+kp('k1',[['Précision',pr.toFixed(2)],['Rappel',rc.toFixed(2)],['F1',f1.toFixed(2),f1>.7?'good':'bad'],['Fausses alertes',fp,fp>3?'bad':''],['Santé système',health.toFixed(0)+'%',health>85?'good':'bad']]);
+$('maint').innerHTML=faults.length?'<b>Maintenance prédictive :</b><br>'+[...new Set(faults.map(f=>f.t))].map(t=>`<span class="tag">${FT[t]}</span> ${MT[t]}`).join('<br>'):'Aucun défaut injecté : toute alerte rouge est une fausse alerte. Baissez le seuil pour voir le compromis précision/rappel.'}
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const t=b.dataset.f;if(t=='clear')faults=[];else faults.push({t,s:32+Math.floor(rnd()*22),l:t=='spike'?3:t=='drop'?10:14});upd()});
+$('thr').oninput=e=>{$('tv').textContent=(+e.target.value).toFixed(1);upd()};
+// ---- 2 optimisation
+const price=i=>{const h=H(i);return h>=18&&h<22?.35:(h>=22||h<6)?.15:.25},FIT=.08,CAP=10,PW=3,EF=.95;
+function sim(opt){let soc=2,cost=0,solarUsed=0,imp=0;const log=[];
+for(let i=0;i<N;i++){const s=sun[i],l=load[i],pr=price(i);let net=s-l,b=0,g;
+if(opt){if(net>0){b=Math.min(net,PW,(CAP-soc)/(.25*EF));net-=b}
+else if(pr>=.35||(pr>=.25&&soc>6)){b=-Math.min(-net,PW,soc*EF/.25);net-=b}
+else if(pr<=.15&&soc<6){const c=Math.min(PW,(6-soc)/(.25*EF));b=c;net-=c}
+soc=Math.min(CAP,Math.max(0,soc+(b>0?b*.25*EF:b*.25/EF)))}
+g=-net;cost+=g>0?g*.25*pr:g*.25*FIT;imp+=Math.max(0,g)*.25;
+const toLoad=Math.min(s,l)+(opt&&b<0?-b:0);solarUsed+=Math.min(s,l)*.25+(opt&&b>0&&s>l?Math.min(b,s-l)*.25:0);
+log.push({s,l,b,g,soc,pr})}
+const tot=sun.reduce((a,v)=>a+v,0)*.25;return{cost,auto:solarUsed/tot,log,imp}}
+function r2(){const A=sim(0),B=sim(1),i=+$('hr').value,socs=B.log.map(x=>x.soc);
+draw($('c2'),[{d:load,c:'#ff9d5c',w:1.5},{d:sun,c:'#f5b301',w:1.5},{d:socs,c:'#3ddc97'},{d:B.log.map(x=>x.g),c:'#4aa3ff',w:1}],{cur:i,max:10});
+kp('k2',[['Coût simple',A.cost.toFixed(2)+' TND'],['Coût optimisé',B.cost.toFixed(2)+' TND','good'],['Économie',(100*(A.cost-B.cost)/Math.abs(A.cost)).toFixed(0)+'%','good'],['Autoconso. simple',(100*A.auto).toFixed(0)+'%'],['Autoconso. optimisée',(100*B.auto).toFixed(0)+'%','good']]);
+const x=B.log[i];$('hv').textContent=String(Math.floor(H(i))).padStart(2,'0')+':'+String(i%4*15).padStart(2,'0');
+$('flow').innerHTML=`Solaire ${x.s.toFixed(1)} kW · Conso ${x.l.toFixed(1)} kW · Batterie ${x.b>0?'charge':'décharge'} ${Math.abs(x.b).toFixed(1)} kW (SOC ${x.soc.toFixed(1)} kWh) · Réseau ${x.g>0?'import':'export'} ${Math.abs(x.g).toFixed(1)} kW · Prix ${x.pr} TND/kWh<br><small>Courbes : conso (orange), solaire (jaune), niveau batterie kWh (vert), réseau kW (bleu).</small>`}
+$('hr').oninput=r2;
+// ---- 3 limites
+const LIM={'Données':'Qualité et quantité : capteurs défaillants, historique court, saisonnalité mal couverte. Essayez le curseur « qualité des données » de l\'onglet Prévision : l\'erreur augmente vite.','Boîte noire':'Un LSTM est difficile à expliquer à un exploitant ou à un régulateur. Préférer un modèle interprétable quand l\'enjeu est la confiance.','Coût':'Capteurs, stockage, calcul et maintenance des modèles : l\'économie d\'énergie doit couvrir ces frais.','Apports':'Meilleure précision, automatisation de la décision, meilleure intégration des renouvelables, détection précoce des pannes.'};
+$('lbtn').innerHTML=Object.keys(LIM).map(k=>`<button class="btn" data-l="${k}">${k}</button>`).join('');
+$('lbtn').onclick=e=>{const k=e.target.dataset.l;if(!k)return;[...$('lbtn').children].forEach(b=>b.classList.toggle('sel',b==e.target));$('ltxt').innerHTML=`<p><b>${k}</b> : ${LIM[k]}</p>`};
+// ---- nav
+const T=['Prévision','Fault Lab','Optimiseur','Limites'];let cur=0;
+$('nav').innerHTML=T.map((t,i)=>`<button data-i="${i}">${i+1}. ${t}</button>`).join('');
+function upd(){[...$('nav').children].forEach((b,i)=>b.classList.toggle('on',i==cur));for(let i=0;i<4;i++)$('s'+i).classList.toggle('on',i==cur);[r0,r1,r2][cur]&&[r0,r1,r2][cur]()}
+$('nav').onclick=e=>{if(e.target.dataset.i){cur=+e.target.dataset.i;upd()}};
+addEventListener('resize',upd);upd();
+</script></body></html>
